@@ -1,0 +1,28 @@
+{
+  "source": "https://github.com/pivotalpath/publicdata/blob/554dc4ee4a0ecdb31bbd6c44a6a1c7b913e3b726/index_return.csv",
+  "provider": "PivotalPath",
+  "license": "CC BY-NC 4.0",
+  "as_of": "2026-11",
+  "extracted": "2026-12-18",
+  "start": "2010-01",
+  "end": "2025-12",
+  "columns": [
+    "date",
+    "iCRD",
+    "iEQD",
+    "iEQS",
+    "iEVD",
+    "iGBM",
+    "iMFT",
+    "iMST",
+    "iQNT",
+    "iRVI",
+    "iVOL"
+  ],
+  "currency": "USD",
+  "units": "calendar month YYYY-MM, simple decimal returns net of fund fees",
+  "transformation": "select dates and non-composite indices, pivot mtd, no imputation",
+  "raw_sha256": "7ef553dd478ce68f676c5094a3387b5ba58e09784d16a6ba035e00f3420e2884",
+  "sha256": "3db768267a1fa3dd55c0662adca0375b77ab3663026ba4500ea4aaf91fdfa784",
+  "encoding": "UTF-8, LF"
+}

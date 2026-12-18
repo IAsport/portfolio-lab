@@ -1,0 +1,8 @@
+start = "2010-01"
+end = "2025-12"
+window = 60
+cap = 0.20
+risk_free = 0.0
+costs_bps = [0, 10, 25]
+split = "2020-07"
+assets = ["iCRD","iEQD","iEQS","iEVD","iGBM","iMFT","iMST","iQNT","iRVI","iVOL"]

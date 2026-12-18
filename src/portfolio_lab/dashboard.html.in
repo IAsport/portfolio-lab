@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'">
+<title>PortfolioLab • Allocations après frais</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f5;color:#142f46;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{max-width:1120px;padding:24px;margin:auto}header{background:#102e47;color:white;border-bottom:5px solid #148477}
+small{font-weight:700;letter-spacing:2px;color:#99dbcc}h1{font-size:clamp(28px,4vw,44px);line-height:1.15;text-wrap:balance;letter-spacing:-1px;margin:12px 0}
+header p{margin:0;color:#d0e4ea}h2{font-size:20px;margin:0}section{background:white;border:1px solid #d5e0e3;padding:22px;border-radius:12px;margin:16px 0}
+nav,#legend,.row{display:flex;flex-wrap:wrap;gap:14px;align-items:center}nav{justify-content:space-between}
+button,select{font:inherit;border:1px solid #849ba5;border-radius:7px;background:white;color:#193858;padding:8px 12px;cursor:pointer}
+button:hover,select:hover{background:#e5f4f2}button[aria-pressed=false]{background:#edf1f3;text-decoration:line-through;color:#4a5861}
+#legend{gap:7px;margin:15px 0 4px}#legend button{font-size:14px;padding:7px 10px}
+#legend svg{vertical-align:middle;margin-right:6px}#reset{border:none;background:#006e63;color:white}
+#reset:hover{background:#005049}.row{justify-content:space-between}.hint,footer{font-size:14px;color:#425969}
+canvas{display:block;width:100%;height:325px;touch-action:pan-y}#plot{position:relative}
+output{position:absolute;background:#fff;border:1px solid #9ab0b9;box-shadow:0 6px 16px #163c5120;padding:10px;border-radius:8px;pointer-events:none;font-size:13px}
+output div{display:flex;justify-content:space-between;gap:15px}table{width:100%;border-collapse:collapse;text-align:right;font-size:15px}
+th,td{padding:12px 6px;border-bottom:1px solid #dee6e9}th:first-child{text-align:left}thead{color:#405a6b;font-size:13px}
+footer{overflow-wrap:anywhere}footer p{margin:8px 0}#note{margin:12px 0 0;color:#40586b}
+@media(max-width:800px){main,header>div{padding:15px}section{padding:14px}thead{display:none}tbody,table{display:block}tr{display:grid;grid-template-columns:repeat(2,1fr);margin-top:12px}
+td,th{display:block;text-align:left}td:before{display:block;content:attr(data-label);font-size:12px;color:#526373}th{grid-column:span 2}#legend{display:grid;grid-template-columns:1fr 1fr}
+#legend button{padding:6px 2px;font-size:12px}#legend svg{display:block;margin:auto}canvas{height:270px}}
+</style>
+<header><div><small>PORTFOLIOLAB &nbsp; / &nbsp; USD</small>
+<h1>Que reste-t-il après les frais&nbsp;?</h1>
+<p>10 indices de fonds alternatifs · Janvier 2015 – décembre 2025 · 132 mois hors échantillon</p></div></header>
+<main>
+<nav><label>Coût par unité de rotation &nbsp; <select id="fees"><option value="0">0 pb</option><option value="10" selected>10 pb</option><option value="25">25 pb</option></select></label>
+<button id="reset">Réinitialiser</button></nav>
+<section>
+<div class="row"><h2 id="heading">Valeur de 100 USD investis</h2>
+<select id="mode" aria-label="Indicateur"><option>Capital net</option><option>Drawdown</option><option>Rendement net</option><option>Rotation</option></select></div>
+<div id="legend"></div>
+<div id="plot"><canvas tabindex="0" aria-label="Courbes mensuelles, parcourir avec les flèches gauche et droite"></canvas><output hidden></output></div>
+<div class="hint">Cliquez sur une stratégie pour la masquer. Survolez, touchez ou utilisez les flèches pour lire un mois.</div>
+</section>
+<section><div class="row"><h2>Résultats nets</h2><span class="hint" id="period"></span></div>
+<table><thead></thead><tbody></tbody></table>
+<p id="note"></p>
+</section>
+<footer>
+<p>Le CAGR mesure la croissance annuelle composée. Volatilité et Sharpe sont annualisés avec un taux sans risque nul. Le drawdown mesure le recul depuis le dernier sommet mensuel, base initiale incluse.</p>
+<p>Première allocation gratuite. Les frais cumulés représentent les montants débités pour 100 USD investis. 10 pb correspondent à 0,10 % sur la fraction réallouée. La rotation annuelle est la somme des rotations unilatérales divisée par 11.</p>
+<p>Indices non négociables, historique révisable, disponibilité immédiate supposée. Les résultats passés ne garantissent aucun rendement futur.</p>
+<p>PivotalPath Hedge Fund Indices · USD nets de frais des fonds · novembre 2026 · adaptation et calculs PortfolioLab du 18 décembre 2026. CC BY-NC 4.0 · usage non commercial · https://creativecommons.org/licenses/by-nc/4.0/ · https://github.com/pivotalpath/publicdata</p>
+</footer></main>
+<script>
+"use strict";
+const data=__DATA__;
+const $=s=>document.querySelector(s), canvas=$("canvas"), ctx=canvas.getContext("2d"), tip=$("output");
+const fees=$("#fees"), mode=$("#mode"), dash=[[],[8,4],[8,3,2,3],[2,4]];
+const labels=["Stratégie","Capital (USD)","CAGR","Volatilité","Sharpe","Pire recul","Rotation/an","Frais (USD)"];
+const fmt=x=>x==null?"non défini":x.toFixed(2).replace(".",",");
+const pct=x=>fmt(100*x)+" %";
+const active=()=>data.names.map((_,i)=>i).filter(i=>buttons[i].ariaPressed==="true");
+const buttons=data.names.map((name,i)=>{
+ const b=document.createElement("button");
+ b.innerHTML='<svg width="26" height="8" aria-hidden="true"><path d="M0 4H26" stroke-width="3" stroke="'+data.colors[i]+'" stroke-dasharray="'+(dash[i].join(" ")||"none")+'"/></svg>'+name;
+ b.ariaPressed="true";
+ b.onclick=()=>{if(b.ariaPressed==="false"||active().length>1)b.ariaPressed=String(b.ariaPressed==="false");render()};
+ $("#legend").append(b);return b
+});
+$("thead").innerHTML="<tr>"+labels.map(x=>"<th>"+x+"</th>").join("")+"</tr>";
+let cursor=null;
+function render(){
+ cursor=null;
+ const rows=data.scenarios[fees.value], selected=active();
+ $("#period").textContent="2015 – 2025  ·  "+fees.value+" pb";
+ $("tbody").innerHTML=selected.map(i=>{
+  const m=rows[i].metrics;
+  const cells=[fmt(m.terminal),pct(m.cagr),pct(m.volatility),fmt(m.sharpe),pct(m.max_drawdown),pct(m.annual_turnover),fmt(m.fees_per_100)];
+  return '<tr><th style="color:'+data.colors[i]+'">'+data.names[i]+'</th>'+cells.map((x,j)=>'<td data-label="'+labels[j+1]+'">'+x+'</td>').join("")+"</tr>"
+ }).join("");
+ const best=selected.reduce((a,b)=>rows[a].metrics.sharpe>rows[b].metrics.sharpe?a:b);
+ $("#note").textContent=selected.length===1?"Une stratégie affichée.":"Meilleur Sharpe de la sélection à "+fees.value+" pb : "+data.names[best]+" ("+fmt(rows[best].metrics.sharpe)+").";
+ $("#heading").textContent=["Valeur de 100 USD investis","Recul depuis le sommet (%)","Rendement mensuel net (%)","Rotation mensuelle (%)"][mode.selectedIndex];
+ draw()
+}
+function draw(){
+ const w=canvas.clientWidth,h=canvas.clientHeight,d=devicePixelRatio;
+ canvas.width=w*d;canvas.height=h*d;ctx.scale(d,d);
+ const selected=active(),k=mode.selectedIndex,base=k<2?0:1;
+ const series=data.scenarios[fees.value].map(r=>r.values[k]);
+ const all=selected.flatMap(i=>series[i].slice(base)),low=Math.min(...all),high=Math.max(...all);
+ const x=t=>43+(w-63)*(t-base)/(132-base), y=v=>h-34-(h-58)*(v-low)/(high-low||1);
+ function line(a,b,c,e){ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,e);ctx.stroke()}
+ ctx.fillStyle="#40596b";ctx.font="12px system-ui";ctx.textAlign="right";
+ for(let j=0;j<=4;j++){
+  const v=low+(high-low)*j/4;
+  ctx.strokeStyle="#dbe4e6";line(43,y(v),w-20,y(v));
+  ctx.fillText(v.toFixed(k?1:0).replace(".",","),37,y(v)+4)
+ }
+ ctx.textAlign="center";
+ for(let t of (w<520?[base,60,132]:[base,24,48,72,96,120,132]))ctx.fillText(data.dates[t].slice(0,4),x(t),h-9);
+ selected.forEach(i=>{
+  ctx.strokeStyle=data.colors[i];ctx.lineWidth=2.3;ctx.setLineDash(dash[i]);ctx.beginPath();
+  for(let t=base;t<=132;t++)ctx.lineTo(x(t),y(series[i][t]));
+  ctx.stroke()
+ });
+ ctx.setLineDash([]);tip.hidden=cursor===null;
+ if(cursor!==null){
+  ctx.strokeStyle="#627887";ctx.lineWidth=1;line(x(cursor),12,x(cursor),h-30);
+  tip.innerHTML="<b>"+data.dates[cursor]+"</b>"+selected.map(i=>'<div style="color:'+data.colors[i]+'">'+data.names[i]+"<b>"+fmt(series[i][cursor])+(k?" %":" USD")+"</b></div>").join("");
+  tip.style.top="10px";tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,x(cursor)+(cursor>65?-tip.offsetWidth-8:8)))+"px"
+ }
+}
+canvas.onpointermove=canvas.onpointerdown=e=>{
+ const b=mode.selectedIndex<2?0:1;
+ cursor=Math.max(b,Math.min(132,b+Math.round((e.offsetX-43)/(canvas.clientWidth-63)*(132-b))));draw()
+};
+canvas.onpointerleave=canvas.onblur=()=>{cursor=null;draw()};
+canvas.onkeydown=e=>{
+ if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();cursor=Math.min(132,Math.max(mode.selectedIndex<2?0:1,(cursor??131)+(e.key==="ArrowLeft"?-1:1)));draw()}
+};
+fees.onchange=mode.onchange=render;
+$("#reset").onclick=()=>{buttons.forEach(b=>b.ariaPressed="true");fees.value="10";mode.selectedIndex=0;render()};
+window.onresize=draw;render();
+</script>
+</html>
