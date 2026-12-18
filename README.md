@@ -1,55 +1,65 @@
-# PortfolioLab — L’optimisation améliore-t-elle le rendement par unité de risque après frais ?
+# PortfolioLab
 
-J’ai comparé quatre façons de répartir 100 USD entre dix indices de fonds alternatifs. De janvier 2015 à décembre 2025, avec un coût de 10 points de base par unité de rotation, **la variance minimale obtient le meilleur Sharpe, mais l’équipondération finit avec le plus de capital**.
+Une fois les frais déduits, l’optimisation fait-elle mieux qu’une répartition à parts égales ?
 
-- **Risque.** La volatilité annuelle passe de 3,46 % à 2,31 % quand je remplace les poids égaux par la variance minimale. Le Sharpe réalisé passe de 1,69 à 2,28.
-- **Rendement.** Cette baisse du risque coûte 11,24 USD de capital final pour 100 USD investis. La croissance annuelle composée passe de 5,96 % à 5,38 %.
-- **Limite de l’optimisation.** Maximiser le Sharpe estimé donne un Sharpe réalisé de 1,95, avec 28,43 % de rotation par an. Le classement obtenu sur les 60 mois d’estimation ne se retrouve donc pas sur les mois suivants.
+De janvier 2015 à décembre 2025, j’ai testé quatre stratégies sur dix indices de fonds alternatifs. Je compte 10 points de base (pb) de frais, soit 0,10 USD pour 100 USD réalloués.
 
-## Résultats nets sur les 132 mêmes mois
+La variance minimale réduit la volatilité annuelle de **3,46 % à 2,31 %** par rapport à l’équipondération. Son ratio de Sharpe est plus élevé (2,28 contre 1,69).
 
-| Allocation | CAGR | Volatilité | Sharpe | Pire recul | Rotation/an | Frais (USD) | Fin (USD) |
+Au bout de onze ans, les 100 USD de départ valent **189,12 USD** avec l’équipondération et **177,88 USD** avec la variance minimale.
+
+En cherchant à maximiser le Sharpe sur les cinq années précédentes, j’obtiens un Sharpe de 1,95 sur la période de test. Cette stratégie se classe troisième sur quatre et affiche la plus forte rotation annuelle (28,43 %).
+
+## Résultats après frais
+
+| Stratégie | CAGR | Volatilité | Sharpe | Baisse max. | Rotation/an | Frais (USD) | Capital final (USD) |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | Équipondération | 5,96 % | 3,46 % | 1,69 | -5,89 % | 5,37 % | 0,08 | 189,12 |
 | Variance minimale | 5,38 % | 2,31 % | 2,28 | -4,13 % | 14,66 % | 0,22 | 177,88 |
 | Sharpe maximal | 5,27 % | 2,66 % | 1,95 | -4,41 % | 28,43 % | 0,42 | 175,98 |
 | Risque égal | 5,56 % | 2,68 % | 2,03 | -4,39 % | 8,74 % | 0,13 | 181,28 |
 
-CAGR et volatilité sont annualisés. Les frais sont les débits cumulés pour 100 USD initiaux. Le pire recul est mesuré depuis le sommet précédent, en clôture mensuelle. [Tous les indicateurs, dont Sortino et Calmar](results/metrics.csv).
+Le CAGR est le rendement annuel composé. Je mesure la plus forte baisse entre un sommet et un creux de fin de mois. Les frais se cumulent sur les onze ans. Le [tableau complet](results/metrics.csv) donne aussi les ratios de Sortino et de Calmar.
 
-![Capital net en USD de décembre 2014 à décembre 2025 pour les quatre allocations](figures/wealth.png)
+![Valeur des 100 USD de départ pour les quatre stratégies, de décembre 2014 à décembre 2025](figures/wealth.png)
 
-![Pertes mensuelles cumulées depuis le dernier sommet de chaque allocation, en pourcentage](figures/drawdown.png)
+![Écart en pourcentage entre la valeur du portefeuille et son dernier sommet mensuel](figures/drawdown.png)
 
-**Explorer les courbes.** GitHub affiche le code du [rapport interactif](report/portfolio-lab.html). Téléchargez le fichier avec « Download raw file », puis ouvrez-le localement dans un navigateur. Les filtres fonctionnent hors ligne.
+GitHub affiche le code du [rapport interactif](report/portfolio-lab.html). Pour utiliser les filtres hors ligne, cliquez sur « Download raw file » et ouvrez le fichier dans un navigateur.
 
-## Les frais changent-ils la réponse ?
+## D’où viennent les 11,24 USD d’écart ?
 
-La variance minimale déplace 14,66 % du portefeuille par an. J’obtiens 0,22 USD de frais en onze ans au tarif central. À 0, 10 et 25 points de base, son Sharpe vaut respectivement **2,287 / 2,281 / 2,272**. Elle garde la volatilité la plus basse et le meilleur Sharpe dans les trois cas. Les frais seuls n’expliquent donc pas l’écart de capital final.
+Avec la variance minimale, je réalloue en moyenne 14,66 % du portefeuille par an. Sur onze ans, les frais représentent 0,22 USD. Même sans frais, l’équipondération termine avec 11,06 USD de plus. L’essentiel de l’écart vient donc du choix des poids.
 
-![Comparaison des Sharpe réalisés selon trois hypothèses de frais de rotation](figures/costs.png)
+La variance minimale garde la volatilité la plus faible et le meilleur Sharpe aux trois tarifs testés. Avec des frais de 25 pb, son Sharpe est de 2,272, contre 2,287 sans frais.
 
-## Ce que j’ai testé
+![Ratio de Sharpe des quatre stratégies à 0, 10 et 25 points de base de frais](figures/costs.png)
 
-Chaque fin de mois, j’estime les moyennes et la covariance de Ledoit-Wolf sur cinq ans, puis j’applique les poids au mois suivant. Je limite chaque indice à 20 %, sans vente à découvert. Le taux sans risque est fixé à 0 %. Je laisse les poids dériver avant de calculer les transactions. Le premier investissement est gratuit.
+## Comment je calcule les poids
 
-La stratégie « Risque égal » vise une contribution de 10 % par indice. Avec le plafond, l’écart absolu atteint **12,01 points de pourcentage**. Le nombre de replis sur 396 optimisations est de **0**. [Poids et diagnostics](results/weights.csv) · [Rendements mensuels](results/returns.csv).
+Pour janvier 2015, j’utilise les rendements de janvier 2010 à décembre 2014. En février, je décale cette fenêtre d’un mois, et ainsi de suite. J’estime les rendements attendus par leur moyenne et la covariance par la méthode de Ledoit-Wolf. Je fixe le taux sans risque à 0 %.
 
-![Évolution des poids des dix indices dans les trois allocations optimisées de 2015 à 2025](figures/weights.png)
+Chaque indice peut peser entre 0 et 20 % du portefeuille. Pour la stratégie « Risque égal », ce plafond empêche parfois de répartir le risque à parts égales. En septembre 2016, une contribution s’écarte de 12,01 points de la cible de 10 %. Le fichier des [poids mensuels](results/weights.csv) détaille les écarts. Le solveur a convergé sans repli pour les 396 optimisations.
 
-La frontière ci-dessous décrit les possibilités **estimées fin 2025**. Aucun point de cette courbe ne mesure le rendement futur.
+![Poids des dix indices dans les trois stratégies optimisées de 2015 à 2025](figures/weights.png)
 
-![Frontière de Markowitz estimée sur les rendements de 2021 à 2025 sous plafond de 20 %](figures/frontier.png)
+La première allocation est gratuite. Pour les suivantes, je tiens compte des variations de poids dues aux [rendements du mois écoulé](results/returns.csv). Le [calcul de février 2015](RESEARCH.md) montre comment j’obtiens les frais à partir des montants vendus.
 
-## Ce qui limite la comparaison
+J’ai tracé la frontière de Markowitz avec les rendements de 2021 à 2025. Elle donne le rendement estimé le plus élevé pour chaque niveau de risque, avant frais.
 
-Sur deux moitiés de 66 mois, le Sharpe de la variance minimale passe de 1,46 à 3,30. Le niveau du ratio dépend donc fortement de la période. Les indices ne sont pas directement négociables. Leurs historiques peuvent être révisés, lisser les pertes et refléter un biais de survivance. J’ai aussi [décalé les décisions d’un mois](results/lag.csv) pour tester le délai de publication. Cela ne restitue pas les données disponibles à chaque date. Aucune performance future n’est garantie.
+![Rendement et volatilité estimés sur les années 2021 à 2025 avec un plafond de 20 % par indice](figures/frontier.png)
 
-**Étude du 18 décembre 2026.** [Données et provenance](data/README.md) · [Protocole et calcul à la main](RESEARCH.md) · [Tests](tests/) · [Droits de réutilisation](THIRD_PARTY_NOTICES.md). Indices PivotalPath, version de novembre 2026, adaptés sous [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+## Limites
 
-## Reproduire l’étude
+Le Sharpe de la variance minimale varie beaucoup selon la période. Il vaut 1,46 de janvier 2015 à juin 2020 et 3,30 de juillet 2020 à décembre 2025.
 
-Depuis la racine du dépôt, dans un environnement Python 3.11 isolé et activé hors du projet, exécutez les commandes suivantes. Seule l’installation nécessite une connexion.
+On ne peut pas acheter ces indices directement. Les fonds peuvent publier leurs résultats en retard ou les réviser. J’ai [décalé les décisions d’un mois](results/lag.csv) pour tester l’effet du retard. Il reste impossible de savoir exactement quels chiffres étaient disponibles à chaque date. Les valorisations mensuelles peuvent aussi lisser les pertes, et les fonds disparus peuvent être sous-représentés.
+
+J’ai réalisé cette étude le 18 décembre 2026 avec les [données PivotalPath de novembre 2026](data/README.md). Leur [licence CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) autorise la [réutilisation non commerciale avec attribution](THIRD_PARTY_NOTICES.md).
+
+## Reproduire les résultats
+
+Activez un environnement Python 3.11 créé hors du dépôt, puis lancez ces commandes à la racine du projet. Après l’installation, le calcul et les [tests](tests/) fonctionnent sans connexion.
 
 ```powershell
 python -m pip install -r requirements.lock
@@ -61,8 +71,8 @@ python -m portfolio_lab verify
 
 ## English summary
 
-I compare four monthly allocations across ten PivotalPath hedge fund indices.<br>
-Each decision uses the previous 60 months, with a 20% cap per index.<br>
-From 2015 to 2025, minimum variance earned a net Sharpe of 2.28 versus 1.69 for equal weights.<br>
-Equal weighting produced the highest ending wealth at 10 basis points per unit of turnover.<br>
-Revised, non-tradable indices limit the interpretation of these results.
+I compared four ways to allocate 100 USD across ten PivotalPath hedge fund indices from 2015 to 2025.<br>
+Each month I used the previous five years of returns and capped each weight at 20%.<br>
+At 10 basis points per unit of turnover, minimum variance had a Sharpe ratio of 2.28, compared with 1.69 for equal weights.<br>
+The equally weighted portfolio finished 11.24 USD ahead of minimum variance.<br>
+The indices cannot be traded directly, and the published returns may include later revisions.

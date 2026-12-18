@@ -22,7 +22,7 @@ def panel(number, title, caption, height=5.1):
     fig.subplots_adjust(left=.095, right=.965, top=1-1.10/height, bottom=.99/height)
     fig.text(.055, 1-.34/height, f"{number:02}    {title}", fontsize=18, weight="bold", color=INK)
     fig.text(.055, 1-.70/height, caption, fontsize=11, color="#395369")
-    fig.text(.055, .15/height, "PivotalPath  /  novembre 2026     •     Calculs PortfolioLab     •     CC BY-NC 4.0",
+    fig.text(.055, .15/height, "Données PivotalPath de novembre 2026 (CC BY-NC 4.0). Calculs de PortfolioLab.",
              color="#455e6b", size=9)
     ax.spines[:].set_visible(False)
     ax.tick_params(length=0, pad=8, colors=INK, labelsize=10)
@@ -54,7 +54,7 @@ def figures(d, folder):
     for number, (key, title, label) in enumerate([
         ("wealth", "Valeur de 100 USD investis", "USD"),
         ("drawdown", "Recul par rapport au dernier sommet", "%")], 1):
-        fig, ax = panel(number, title, f"Fin décembre 2014 – décembre 2025    /    {label} en fin de mois    /    10 pb par unité de rotation")
+        fig, ax = panel(number, title, f"De décembre 2014 à décembre 2025, en {label} à la fin de chaque mois. Frais de 10 pb par unité de rotation.")
         for i, (kind, name) in enumerate(NAMES.items()):
             v = series.loc[series.strategy == kind, key]
             y = np.r_[100, v] if key == "wealth" else np.r_[0, v * 100]
@@ -64,7 +64,7 @@ def figures(d, folder):
         save(fig, folder / f"{key}.png")
 
     w = d["weights"]
-    fig, first = panel(4, "Poids mensuels par indice", "Janvier 2015 – décembre 2025    /    Cibles avant rendement    /    1/N reste à 10 % par indice", 9.7)
+    fig, first = panel(4, "Poids mensuels par indice", "De janvier 2015 à décembre 2025, en début de mois. Le portefeuille équipondéré reste à 10 % par indice.", 9.7)
     first.remove()
     cmap = LinearSegmentedColormap.from_list("weights", ["#f3f6f7", "#74b9aa", "#00544e"])
     for i, (kind, name) in enumerate(list(NAMES.items())[1:]):
@@ -81,7 +81,7 @@ def figures(d, folder):
     bar.outline.set_visible(False)
     save(fig, folder / "weights.png")
 
-    fig, ax = panel(5, "Frontière efficiente estimée", "Janvier 2021 – décembre 2025    /    Moyennes historiques et covariance de Ledoit-Wolf    /    Sans frais")
+    fig, ax = panel(5, "Frontière efficiente estimée", "De janvier 2021 à décembre 2025, avant frais. Moyennes historiques et covariance de Ledoit-Wolf.")
     f = d["frontier"]
     ax.plot(f.volatility*100, f.expected*100, color=COLORS[1], lw=2.5)
     ax.scatter(f.volatility.iloc[[0, -1]]*100, f.expected.iloc[[0, -1]]*100, color=INK, s=60, zorder=4)
@@ -93,7 +93,7 @@ def figures(d, folder):
     ax.set_ylabel("Moyenne annualisée (%)", color=INK, labelpad=8)
     save(fig, folder / "frontier.png")
 
-    fig, ax = panel(3, "Sharpe net selon le coût de rotation", "Janvier 2015 – décembre 2025    /    Ratio annualisé, sans unité    /    Taux sans risque de 0 %")
+    fig, ax = panel(3, "Sharpe net selon le coût de rotation", "Ratio annualisé de janvier 2015 à décembre 2025, avec un taux sans risque de 0 %.")
     for i, (kind, name) in enumerate(NAMES.items()):
         group = d["metrics"].query("period == 'all' and strategy == @kind")
         ax.plot(group.bps, group.sharpe, color=COLORS[i], ls=STYLES[i], lw=2,

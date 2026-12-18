@@ -1,16 +1,20 @@
-# Comparer quatre allocations après rotation
+# Comment je calcule les allocations et les frais
 
-Étude figée le 18 décembre 2026. Les [paramètres](config/study.toml) et les [données](data/README.md) définissent une expérience historique sur indices de stratégies en USD. Les coûts sont hypothétiques. Il n’y a ni ordres passés ni capitaux gérés.
+J’ai simulé quatre portefeuilles de 100 USD avec les mêmes [rendements mensuels](data/README.md) et les mêmes [hypothèses de frais](config/study.toml). Les données ont été arrêtées le 18 décembre 2026.
 
-## Décider à la clôture
+## Quelles données entrent dans la décision ?
 
-J’utilise janvier 2010 à décembre 2014 pour la première décision. Chaque mois t, je prends les 60 derniers vecteurs de rendements simples, t inclus. La cible s’applique à t+1. Dans [weights.csv](results/weights.csv), `through` désigne la dernière observation et `date` le mois de détention. Les 132 rendements hors échantillon vont de janvier 2015 à décembre 2025 inclus.
+Pour fixer les poids de janvier 2015, j’utilise les rendements de janvier 2010 à décembre 2014. Pour février 2015, je retire janvier 2010 et j’ajoute janvier 2015. Je répète ce calcul jusqu’en décembre 2025, soit 132 mois de test. Dans [weights.csv](results/weights.csv), `through` indique le dernier mois observé et `date` le mois auquel s’appliquent les poids.
 
-Le scénario central suppose l’information disponible à la clôture du mois indiqué. Cette hypothèse est optimiste pour les fonds alternatifs. Dans [lag.csv](results/lag.csv), je retarde les cibles d’un mois entier et recalcule la dérive et les coûts. Les deux variantes repartent gratuitement en février 2015. Sur 131 mois à 10 pb, le Sharpe de la variance minimale passe de 2,255 à 2,258 après décalage, celui de l’optimisation du Sharpe de 1,923 à 1,911. La révision des rendements reste possible.
+Ce calcul suppose qu’on connaît le rendement de décembre dès le 31 décembre. En pratique, un fonds peut le publier plus tard. J’ai donc [refait le calcul avec un mois de retard](results/lag.csv), en recalculant les transactions et les frais. Les deux portefeuilles démarrent en février 2015 sans frais d’entrée.
 
-## Estimer et contraindre
+Sur les 131 mois communs, à 10 points de base, le décalage change peu le Sharpe de la variance minimale (2,255 puis 2,258). Pour la stratégie « Sharpe maximal », le ratio passe de 1,923 à 1,911. Ce test ne tient pas compte des révisions ultérieures.
 
-Je note μ la moyenne mensuelle arithmétique, Σ la covariance de Ledoit-Wolf et v = wᵀΣw. Le rétrécissement vers une matrice identité multipliée par la variance moyenne limite le bruit des covariances. J’estime les moyennes sans rétrécissement. Leur erreur peut faire basculer une position d’une borne à l’autre. Le taux sans risque est fixé à zéro, y compris pour les ratios réalisés.
+## Les quatre règles d’allocation
+
+Je note w les poids, μ les rendements mensuels moyens, Σ la matrice de covariance et v = wᵀΣw la variance du portefeuille. Pour limiter l’effet des erreurs d’estimation, la méthode de Ledoit-Wolf rapproche Σ d’une matrice diagonale dont chaque terme vaut la variance moyenne des indices.
+
+Je conserve les moyennes historiques telles quelles. Elles sont sensibles aux mois qui entrent dans la fenêtre ou qui en sortent. Une variation de la moyenne peut suffire à faire passer un indice de 0 à 20 % du portefeuille. Le taux sans risque est nul pour l’optimisation et pour les ratios calculés après coup.
 
 | Règle | Critère mensuel |
 |---|---|
@@ -19,13 +23,27 @@ Je note μ la moyenne mensuelle arithmétique, Σ la covariance de Ledoit-Wolf e
 | Sharpe maximal | maximiser μᵀw / √v |
 | Risque égal | minimiser ½ log(v) − moyenne des log(wᵢ) |
 
-Je fixe Σᵢ wᵢ = 1 et 0 ≤ wᵢ ≤ 0,20. Pour les logarithmes, la borne numérique basse est 10⁻⁹. Sans plafond actif, annuler le gradient du dernier critère donne wᵢ(Σw)ᵢ / v = 1/10. Ce ratio mesure la part de risque de chaque indice et peut être négatif pour une couverture. Le plafond lie au moins un poids dans les 132 fenêtres de cette stratégie. L’écart maximal à la cible (`max_rc_error`) atteint 12,01 points en septembre 2016. La contrainte peut empêcher la parité exacte.
+La somme des poids vaut 1. Chaque poids doit rester entre 0 et 0,20. Pour calculer les logarithmes de la dernière règle, j’impose un minimum de 10⁻⁹.
 
-Le [solveur](src/portfolio_lab/allocation.py) utilise SLSQP, gradient analytique, au plus 500 itérations et tolérance interne 10⁻¹³. Je divise Σ par sa diagonale moyenne et μ par son maximum absolu pour stabiliser le calcul. Je contrôle son indicateur de succès, la finitude, les bornes (tolérance haute 10⁻¹⁰), le budget à 10⁻⁹ et un résidu de premier ordre. Pour l’objectif à minimiser de gradient g, je calcule gᵀ(w − z), où z remplit d’abord les poids aux plus petites composantes de g, jusqu’au plafond. Sa valeur absolue doit rester sous 10⁻⁵. C’est un contrôle de stationnarité. Il ne prouve pas à lui seul un optimum global.
+La part du risque attribuée à l’indice i vaut wᵢ(Σw)ᵢ / v. Elle peut être négative si l’indice compense une partie des fluctuations du reste du portefeuille. Sans contrainte active, annuler le gradient du dernier critère donne une contribution de 1/10 par indice.
 
-Pour le Sharpe, je teste d’abord la meilleure moyenne faisable en remplissant les cinq meilleures moyennes à 20 %. Si elle est nulle ou négative (seuil numérique 10⁻¹² après mise à l’échelle), je prends la variance minimale. Même repli en cas d’échec du Sharpe ou du risque égal. Si la variance minimale échoue, je prends 1/N. Une covariance singulière déclenche cette procédure. Les colonnes `fallback` et `gap` indiquent le motif et la destination éventuels et le résidu de la solution retenue (0 par convention pour 1/N). Sur 132 décisions par stratégie, aucun repli pour chacune des trois optimisations.
+Dans les 132 allocations de la stratégie « Risque égal », au moins un indice atteint le plafond de 20 %. L’écart à la cible de 10 % est le plus marqué en septembre 2016, avec 12,01 points de pourcentage (`max_rc_error`).
 
-La [frontière estimée](results/frontier.csv) utilise uniquement janvier 2021 à décembre 2025, y compris le dernier mois. Je minimise ½v − λμᵀw après remise à l’échelle, de λ = 0 jusqu’au portefeuille de moyenne maximale. Le graphique restitue les unités d’origine avec √(12v) et 12μᵀw. Ces estimations brutes n’entrent pas dans les performances réalisées.
+### Contrôles du solveur
+
+Le [code d’optimisation](src/portfolio_lab/allocation.py) utilise SLSQP avec un gradient analytique, une limite de 500 itérations et une tolérance interne de 10⁻¹³. Pour stabiliser le calcul, je divise Σ par la moyenne de sa diagonale et μ par la plus grande valeur absolue de ses composantes.
+
+Après chaque calcul, je vérifie que le solveur a convergé, que les poids sont finis et positifs ou nuls, et que leur somme vaut 1 à 10⁻⁹ près. La tolérance sur le plafond est de 10⁻¹⁰.
+
+Je vérifie aussi s’il reste une direction qui permettrait d’améliorer l’objectif au premier ordre. Si g est le gradient de la fonction à minimiser, j’attribue 20 % à chacun des cinq indices où g est le plus faible. J’appelle z ce portefeuille. La valeur absolue de gᵀ(w − z) doit être inférieure à 10⁻⁵. Ce contrôle de stationnarité ne garantit pas l’optimum global.
+
+Avant de maximiser le Sharpe, j’attribue 20 % à chacun des cinq indices dont la moyenne est la plus élevée. Si même ce portefeuille n’a pas de rendement attendu positif (seuil de 10⁻¹² après mise à l’échelle), je retiens la variance minimale.
+
+Je fais de même si le calcul du Sharpe maximal ou du risque égal échoue. Si la variance minimale échoue à son tour, je reviens à l’équipondération. C’est notamment le cas si la covariance est singulière. La colonne `fallback` indique la raison du repli et la règle retenue. La colonne `gap` donne le résidu de cette solution, fixé à zéro par convention pour l’équipondération. Les 396 optimisations ont abouti sans repli.
+
+### Frontière de Markowitz fin 2025
+
+Pour tracer la [frontière](results/frontier.csv), j’utilise les rendements de janvier 2021 à décembre 2025. Je minimise ½v − λμᵀw après mise à l’échelle. Je pars de λ = 0, qui donne la variance minimale, puis j’augmente λ jusqu’au portefeuille de rendement attendu maximal. Les axes du graphique donnent la volatilité √(12v) et le rendement moyen 12μᵀw dans leurs unités d’origine, après annualisation. Ces estimations ne servent pas à calculer les performances passées.
 
 ## Du rendement brut au capital net
 
@@ -33,18 +51,30 @@ Soit r le vecteur du mois écoulé et w la cible précédente. Avant le nouvel a
 
 Pour un tarif c en décimales (10 pb = 0,001), je débite cT fois le capital précédent puis applique le rendement brut G des nouveaux poids. Le rendement net R vaut (1 − cT)(1 + G) − 1. G inclut déjà les frais des fonds. Je n’intègre ni fiscalité, ni seuil de souscription, ni pénalité de sortie, ni impact de marché variable.
 
-**Exemple vérifiable** dans le [snapshot](data/snapshot.csv) et [returns.csv](results/returns.csv), lignes `equal` à 10 pb. En janvier 2015, les dix rendements ont pour moyenne 1,237 %. Le capital passe de 100 à 101,237 USD. L’indice iMFT gagne 4,88 %, donc son poids dérive à 0,10 × 1,0488 / 1,01237 = 10,359849 %. Pour revenir à 10 % partout, je vends les excédents de iGBM, iMFT et iQNT, soit environ 0,216620 + 0,359849 + 0,086233 = 0,662702 % du portefeuille. Le débit vaut 101,237 × 0,001 × 0,006627024 = 0,0006709 USD. En février, G = 1,397 % et R = (1 − 0,001 × 0,006627024) × 1,01397 − 1 = 1,396328 %.
+### Rééquilibrage de février 2015
 
-## Mesurer sur les mêmes mois
+On peut refaire ce calcul avec les [données mensuelles](data/snapshot.csv) et les lignes `equal` à 10 pb de [returns.csv](results/returns.csv).
 
-Sur n rendements nets, V₀ = 100 et Vₜ = Vₜ₋₁(1+Rₜ). Je publie les unités décimales dans [metrics.csv](results/metrics.csv), sauf les montants en USD et les ratios sans unité.
+En janvier 2015, les dix indices gagnent en moyenne 1,237 %. Les 100 USD de départ valent donc 101,237 USD. L’indice iMFT gagne 4,88 %. Sa part passe de 10 % à 0,10 × 1,0488 / 1,01237 = 10,359849 %.
+
+Pour revenir à 10 % sur chaque ligne, je réduis les positions sur iGBM, iMFT et iQNT. Le total vendu représente 0,216620 + 0,359849 + 0,086233 = 0,662702 % du portefeuille. Les frais s’élèvent à 101,237 × 0,001 × 0,006627024 ≈ 0,000671 USD.
+
+En février, les dix indices gagnent en moyenne 1,397 %. Après frais, le rendement du portefeuille vaut (1 − 0,001 × 0,006627024) × 1,01397 − 1 ≈ 1,396328 %.
+
+## Calcul des indicateurs
+
+Pour n rendements nets, je pars de V₀ = 100 et je calcule Vₜ = Vₜ₋₁(1+Rₜ). Dans [metrics.csv](results/metrics.csv), les taux sont en décimales et les montants en USD.
 
 - CAGR = (Vₙ/100)^(12/n) − 1. Volatilité = √12 × écart type mensuel d’échantillon (n−1).
 - Sharpe = 12 × moyenne(R) / volatilité. Sortino = 12 × moyenne(R) / √(12 × moyenne(min(R,0)²)). La cible est 0 % par mois et le dénominateur inclut les mois positifs avec une contribution nulle.
 - Drawdown = Vₜ / maximum de V₀ à Vₜ − 1. Je retiens le minimum signé. Calmar = CAGR / valeur absolue de ce minimum. Une division impossible donne « non défini ».
 - Rotation annuelle = 12 × moyenne(T). Frais cumulés = somme des Vₜ₋₁ cTₜ pour 100 USD au départ. L’écart de capital final avec le scénario gratuit inclut aussi le rendement perdu sur les débits.
 
-Je coupe mécaniquement les 132 observations en deux groupes de 66, janvier 2015 à juin 2020 puis juillet 2020 à décembre 2025. Les sous-périodes repartent en base 100, avec les frais effectifs de la série continue. À 10 pb, le Sharpe de la variance minimale (1,46 puis 3,30) dépasse celui de 1/N (1,06 puis 2,47) dans les deux moitiés.
+## Effet de la période et des frais
+
+J’ai divisé les onze années en deux périodes de 66 mois, de janvier 2015 à juin 2020 puis de juillet 2020 à décembre 2025. Je repars de 100 au début de chaque période en conservant les frais effectivement calculés, y compris ceux du rééquilibrage de juillet 2020. À 10 pb, le Sharpe de la variance minimale dépasse celui de l’équipondération sur les deux périodes (1,46 contre 1,06 puis 3,30 contre 2,47).
+
+Le tableau donne le Sharpe de chaque stratégie sur les onze ans selon le coût de rotation.
 
 | Coût de rotation | Sharpe 1/N | Variance minimale | Sharpe maximal | Risque égal |
 |---|---:|---:|---:|---:|
@@ -52,8 +82,10 @@ Je coupe mécaniquement les 132 observations en deux groupes de 66, janvier 2015
 | 10 pb | 1,694 | 2,281 | 1,948 | 2,033 |
 | 25 pb | 1,692 | 2,272 | 1,934 | 2,029 |
 
-Le risque mesuré sur des clôtures mensuelles ignore les pertes intramensuelles. Des valorisations lissées et l’autocorrélation peuvent gonfler les ratios annualisés. Les indices ne sont pas achetables tels quels. L’univers publié peut présenter un biais de survivance et les fenêtres glissantes se recouvrent. Le classement observé n’établit ni significativité statistique ni avantage futur.
+Une baisse suivie d’un rebond dans le même mois peut passer inaperçue. Le lissage des valorisations et l’autocorrélation des rendements peuvent aussi gonfler les ratios annualisés. Les indices ne sont pas directement négociables et leur composition peut introduire un biais de survivance. Comme deux fenêtres successives ont 59 mois en commun, les décisions sont liées. Je n’ai pas testé la significativité statistique des écarts.
 
-## Contrôle de reproduction
+## Vérifications
 
-Le calcul lit le snapshot local et compare son empreinte au manifeste. Les [tests](tests/) modifient notamment des observations futures. La commande `verify` recalcule les sorties en répertoire temporaire. Elle exige le même README, les mêmes libellés, dates et code HTML, des CSV et indicateurs HTML à 10⁻⁸ près en absolu et 10⁻⁷ en relatif, et des courbes HTML à 10⁻⁵ près en absolu et 10⁻⁷ en relatif. Les PNG doivent être décodables, opaques, de dimensions suffisantes et sans métadonnées. Le rendu typographique peut dépendre de la plateforme.
+Le programme compare l’empreinte des données à celle du manifeste. Un des [tests](tests/) modifie les rendements futurs et vérifie que les poids déjà décidés restent les mêmes.
+
+La commande `verify` régénère les fichiers dans un dossier temporaire. Elle compare à l’identique le README, les libellés, les dates et le code du rapport. La tolérance relative est de 10⁻⁷. La tolérance absolue est de 10⁻⁸ pour les CSV et les indicateurs du rapport, et de 10⁻⁵ pour ses courbes. Le programme contrôle aussi le format, la taille et l’absence de métadonnées des PNG. Les polices peuvent varier selon le système.

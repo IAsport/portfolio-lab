@@ -1,8 +1,10 @@
 # Dix indices de fonds alternatifs en USD
 
-J’ai retenu toutes les catégories de stratégie du fichier public de PivotalPath, sans filtre de performance, de volatilité ou de corrélation. J’exclus uniquement le composite iHFC qui regroupe déjà les stratégies. Je conserve aussi les catégories qui se chevauchent. L’objectif est de comparer des règles d’allocation entre expositions différentes, avec des rendements mensuels définis de façon homogène.
+PivotalPath publie chaque mois les rendements de dix stratégies de fonds alternatifs et d’un indice composite. J’ai gardé les dix stratégies, sans les trier selon leurs résultats. J’ai écarté le composite iHFC parce qu’il les regroupe déjà. Certaines stratégies restent exposées aux mêmes marchés.
 
-Je n’ai pas identifié d’autorisation de rediffusion suffisante pour un ensemble comparable de 15 à 20 ETF ajustés. [Yahoo Finance](https://help.yahoo.com/kb/SLN2310.html) interdit la redistribution de ses informations. [PivotalPath](https://www.pivotalpath.com/hedge-fund-index/data/) autorise explicitement le partage et l’adaptation non commerciaux avec attribution. Je suis donc passé aux indices de stratégies. Il n’y a ici ni indice actions long seul ni indice obligataire traditionnel pour bâtir un 60/40 crédible.
+J’avais prévu de travailler sur des ETF. [Yahoo Finance](https://help.yahoo.com/kb/SLN2310.html) interdit de redistribuer ses données, et je voulais que chacun puisse refaire les calculs avec le même fichier. [PivotalPath](https://www.pivotalpath.com/hedge-fund-index/data/) autorise le partage et l’adaptation à des fins non commerciales avec attribution.
+
+Ces indices couvrent notamment le crédit et les stratégies actions qui combinent des positions acheteuses et vendeuses. Ils ne permettent pas de construire une référence classique composée de 60 % d’actions et de 40 % d’obligations.
 
 | Colonne | PivotalPath Hedge Fund Index |
 |---|---|
@@ -17,12 +19,20 @@ Je n’ai pas identifié d’autorisation de rediffusion suffisante pour un ense
 | iRVI | Relative Value |
 | iVOL | Volatility Trading |
 
-## Périmètre et droits
+## Préparation des données
 
-Source © PivotalPath, indices ci-dessus, nets de frais des fonds, version de novembre 2026 extraite le 18 décembre 2026. [Fichier original figé](https://github.com/pivotalpath/publicdata/blob/554dc4ee4a0ecdb31bbd6c44a6a1c7b913e3b726/index_return.csv) · [Licence de la source](https://github.com/pivotalpath/publicdata/blob/554dc4ee4a0ecdb31bbd6c44a6a1c7b913e3b726/LICENSE) · [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+J’ai téléchargé le [fichier de novembre 2026](https://github.com/pivotalpath/publicdata/blob/554dc4ee4a0ecdb31bbd6c44a6a1c7b913e3b726/index_return.csv) le 18 décembre 2026. Les données © PivotalPath sont diffusées sous [licence CC BY-NC 4.0](https://github.com/pivotalpath/publicdata/blob/554dc4ee4a0ecdb31bbd6c44a6a1c7b913e3b726/LICENSE).
 
-Le [snapshot](snapshot.csv) est une adaptation. J’ai sélectionné janvier 2010 à décembre 2025 inclus et pivoté la colonne `mtd` par mois civil et identifiant. Les 1 920 rendements simples sont en décimales (0,01 vaut 1 %). Je capitalise les rendements nets fournis, sans conversion de change, correction de cours, ajustement de dividende séparé ni comblement des trous. Ces séries ne sont pas des prix d’ETF. Aucun indice de référence tiers du fournisseur n’est repris.
+Pour créer [snapshot.csv](snapshot.csv), j’ai conservé les rendements mensuels (`mtd`) de janvier 2010 à décembre 2025, avec un mois par ligne et un indice par colonne. Les 1 920 rendements sont exprimés en décimales (0,01 vaut 1 %). Ils sont déjà nets des frais des fonds. Je les capitalise en USD sans ajustement supplémentaire de dividendes ou de change. Aucune valeur manquante n’a été remplacée.
 
-Les 192 dates mensuelles doivent être complètes, uniques et ordonnées. Le lecteur rejette les valeurs non finies et celles inférieures ou égales à −100 %, incompatibles avec la dérive des poids dans ce modèle. Je contrôle le SHA-256 du CSV en UTF-8 avec fins de ligne LF avant le calcul. Le [manifeste](manifest.json) conserve aussi l’empreinte des octets d’origine. Pour reconstruire le snapshot à partir du fichier original préalablement téléchargé, exécuter `python -m portfolio_lab.data chemin/vers/index_return.csv` à la racine.
+Avant de lancer les calculs, le programme compare l’empreinte SHA-256 du CSV à celle du [manifeste](manifest.json). Il vérifie que les 192 mois se suivent sans trou ni doublon et que chaque rendement est fini et strictement supérieur à −100 %.
 
-L’univers est celui du catalogue publié lors de l’extraction. L’historique ne fournit pas les catalogues ni les versions successives disponibles en temps réel. Les fonds disparus ou nouvellement déclarants, l’ajout rétrospectif de rendements et les changements de composition peuvent biaiser la comparaison. L’absence de sélection par rendement futur ne supprime pas ce risque.
+Le manifeste contient aussi l’empreinte du fichier d’origine. Pour reconstruire le CSV à partir de cette version, lancez la commande suivante à la racine du dépôt.
+
+```powershell
+python -m portfolio_lab.data chemin/vers/index_return.csv
+```
+
+## Biais de survivance
+
+Le catalogue de 2026 ne dit pas quels fonds figuraient dans chaque indice à l’époque. Un fonds peut disparaître, ou commencer à déclarer ses résultats en ajoutant plusieurs années d’historique. Ces changements peuvent modifier les performances passées des indices.

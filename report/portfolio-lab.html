@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'">
-<title>PortfolioLab • Allocations après frais</title>
+<title>PortfolioLab | Résultats après frais</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f1f5f5;color:#142f46;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 main,header>div{max-width:1120px;padding:24px;margin:auto}header{background:#102e47;color:white;border-bottom:5px solid #148477}
@@ -24,9 +24,9 @@ footer{overflow-wrap:anywhere}footer p{margin:8px 0}#note{margin:12px 0 0;color:
 td,th{display:block;text-align:left}td:before{display:block;content:attr(data-label);font-size:12px;color:#526373}th{grid-column:span 2}#legend{display:grid;grid-template-columns:1fr 1fr}
 #legend button{padding:6px 2px;font-size:12px}#legend svg{display:block;margin:auto}canvas{height:270px}}
 </style>
-<header><div><small>PORTFOLIOLAB &nbsp; / &nbsp; USD</small>
-<h1>Que reste-t-il après les frais&nbsp;?</h1>
-<p>10 indices de fonds alternatifs · Janvier 2015 – décembre 2025 · 132 mois hors échantillon</p></div></header>
+<header><div><small>PortfolioLab</small>
+<h1>Quatre stratégies après frais</h1>
+<p>100 USD répartis entre dix indices de fonds alternatifs, de janvier 2015 à décembre 2025.</p></div></header>
 <main>
 <nav><label>Coût par unité de rotation &nbsp; <select id="fees"><option value="0">0 pb</option><option value="10" selected>10 pb</option><option value="25">25 pb</option></select></label>
 <button id="reset">Réinitialiser</button></nav>
@@ -35,17 +35,18 @@ td,th{display:block;text-align:left}td:before{display:block;content:attr(data-la
 <select id="mode" aria-label="Indicateur"><option>Capital net</option><option>Drawdown</option><option>Rendement net</option><option>Rotation</option></select></div>
 <div id="legend"></div>
 <div id="plot"><canvas tabindex="0" aria-label="Courbes mensuelles, parcourir avec les flèches gauche et droite"></canvas><output hidden></output></div>
-<div class="hint">Cliquez sur une stratégie pour la masquer. Survolez, touchez ou utilisez les flèches pour lire un mois.</div>
+<div class="hint">Cliquez sur un nom pour afficher ou masquer la courbe. Pour lire les valeurs d’un mois, touchez le graphique, survolez-le ou utilisez les flèches.</div>
 </section>
 <section><div class="row"><h2>Résultats nets</h2><span class="hint" id="period"></span></div>
 <table><thead></thead><tbody></tbody></table>
 <p id="note"></p>
 </section>
 <footer>
-<p>Le CAGR mesure la croissance annuelle composée. Volatilité et Sharpe sont annualisés avec un taux sans risque nul. Le drawdown mesure le recul depuis le dernier sommet mensuel, base initiale incluse.</p>
-<p>Première allocation gratuite. Les frais cumulés représentent les montants débités pour 100 USD investis. 10 pb correspondent à 0,10 % sur la fraction réallouée. La rotation annuelle est la somme des rotations unilatérales divisée par 11.</p>
-<p>Indices non négociables, historique révisable, disponibilité immédiate supposée. Les résultats passés ne garantissent aucun rendement futur.</p>
-<p>PivotalPath Hedge Fund Indices · USD nets de frais des fonds · novembre 2026 · adaptation et calculs PortfolioLab du 18 décembre 2026. CC BY-NC 4.0 · usage non commercial · https://creativecommons.org/licenses/by-nc/4.0/ · https://github.com/pivotalpath/publicdata</p>
+<p>Le CAGR est le rendement annuel composé. La volatilité et le ratio de Sharpe sont annualisés. Le taux sans risque est fixé à 0 %. Le drawdown mesure la baisse depuis le dernier sommet atteint en fin de mois.</p>
+<p>La rotation indique la part du portefeuille réallouée chaque année en moyenne. À 10 points de base (pb), déplacer 100 USD coûte 0,10 USD. La colonne « Frais » donne le total payé en onze ans. Le premier placement est gratuit.</p>
+<p>Le calcul suppose que les rendements sont connus dès la fin du mois. Ils peuvent être révisés et les indices ne sont pas directement négociables.</p>
+<p>Les rendements des indices PivotalPath de novembre 2026 sont en USD, nets des frais des fonds. PortfolioLab a adapté ces données le 18 décembre 2026. La licence CC BY-NC 4.0 en réserve l’usage aux fins non commerciales avec attribution.</p>
+<p>https://github.com/pivotalpath/publicdata<br>https://creativecommons.org/licenses/by-nc/4.0/</p>
 </footer></main>
 <script>
 "use strict";
@@ -68,14 +69,14 @@ let cursor=null;
 function render(){
  cursor=null;
  const rows=data.scenarios[fees.value], selected=active();
- $("#period").textContent="2015 – 2025  ·  "+fees.value+" pb";
+ $("#period").textContent="Frais de "+fees.value+" pb";
  $("tbody").innerHTML=selected.map(i=>{
   const m=rows[i].metrics;
   const cells=[fmt(m.terminal),pct(m.cagr),pct(m.volatility),fmt(m.sharpe),pct(m.max_drawdown),pct(m.annual_turnover),fmt(m.fees_per_100)];
   return '<tr><th style="color:'+data.colors[i]+'">'+data.names[i]+'</th>'+cells.map((x,j)=>'<td data-label="'+labels[j+1]+'">'+x+'</td>').join("")+"</tr>"
  }).join("");
  const best=selected.reduce((a,b)=>rows[a].metrics.sharpe>rows[b].metrics.sharpe?a:b);
- $("#note").textContent=selected.length===1?"Une stratégie affichée.":"Meilleur Sharpe de la sélection à "+fees.value+" pb : "+data.names[best]+" ("+fmt(rows[best].metrics.sharpe)+").";
+ $("#note").textContent=selected.length===1?"":"Avec des frais de "+fees.value+" pb, la stratégie « "+data.names[best]+" » obtient le meilleur Sharpe parmi les stratégies affichées ("+fmt(rows[best].metrics.sharpe)+").";
  $("#heading").textContent=["Valeur de 100 USD investis","Recul depuis le sommet (%)","Rendement mensuel net (%)","Rotation mensuelle (%)"][mode.selectedIndex];
  draw()
 }

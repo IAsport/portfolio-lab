@@ -38,16 +38,25 @@ def readme(d):
         rows.append("| " + " | ".join(cells) + " |")
     table = "\n".join(rows)
     costs = m.query("period == 'all' and strategy == 'minimum'")
-    scores = " / ".join(number(x, 3) for x in costs.sharpe)
+    free = m.query("period == 'all' and bps == 0").set_index("strategy")
+    free_gap = free.loc["equal", "terminal"] - free.loc["minimum", "terminal"]
+    count = int(full.fallbacks.sum())
+    runs = len(d["weights"].query("strategy != 'equal'"))
+    solver_note = (f"Le solveur a convergé sans repli pour les {runs} optimisations."
+                   if not count else f"Le solveur a dû se replier {count} fois sur {runs} optimisations.")
     halves = m.query("period != 'all' and bps == 10 and strategy == 'minimum'")
     risk = d["weights"].query("strategy == 'risk'")
     return (HERE / "overview.md.in").read_text("utf8").format(
-        table=table, scores=scores, e_vol=pct(e.volatility), v_vol=pct(v.volatility),
-        e_ret=pct(e.cagr), v_ret=pct(v.cagr), v_score=number(v.sharpe), e_score=number(e.sharpe),
+        table=table, e_vol=pct(e.volatility), v_vol=pct(v.volatility),
+        free_gap=number(free_gap), free_score=number(free.loc["minimum", "sharpe"], 3),
+        high_score=number(costs.set_index("bps").loc[25, "sharpe"], 3),
+        e_final=number(e.terminal), v_final=number(v.terminal),
+        v_score=number(v.sharpe), e_score=number(e.sharpe),
         s_score=number(s.sharpe), s_turn=pct(s.annual_turnover), v_fee=number(v.fees_per_100),
         v_turn=pct(v.annual_turnover), difference=number(e.terminal-v.terminal),
         first=number(halves.sharpe.iloc[0]), second=number(halves.sharpe.iloc[1]),
-        fallbacks=int(full.fallbacks.sum()), error=number(100*risk.max_rc_error.max()),
+        solver_note=solver_note, error=number(100*risk.max_rc_error.max()),
+        en_gap=f"{e.terminal-v.terminal:.2f}",
         en_v=f"{v.sharpe:.2f}", en_e=f"{e.sharpe:.2f}")
 
 
